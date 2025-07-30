@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Cancionero Inteligente</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap CDN (opcional si ya usas uno local) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f9f9f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .header {
+            padding: 30px 0;
+        }
+        .title {
+            font-size: 2.5rem;
+            color: #007bff;
+        }
+        .subtitle {
+            font-size: 1rem;
+            color: #6c757d;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 12px;
+        }
+
+    </style>
+    <style>
+  body {
+    background-color: #f0f2f5; /* Cambia por #121212 si quieres dark mode */
+  }
+
+  .card {
+    background-color: #ffffff;
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s ease;
+  }
+
+  .card:hover {
+    transform: scale(1.01);
+  }
+
+  .btn-success {
+    background-color: #1DB954;
+    border: none;
+  }
+
+  h1 {
+    color: #333;
+  }
+</style>
+</head>
+<body>
+
+    <div class="container text-center">
+        <div class="header">
+            <h1 class="title">🎵 Cancionero Inteligente</h1>
+            <p class="subtitle">Proyecto académico - Flask + Spotify + ChromaDB</p>
+            <hr>
+        </div>
+
+        {% if auth_url %}
+            <a href="{{ auth_url }}" class="btn btn-success mt-3">Iniciar sesión con Spotify</a>
+        {% endif %}
+
+        <!-- Contenido adicional -->
+        {% block content %}
+        {% endblock %}
+    </div>
+
+</body>
+</html>

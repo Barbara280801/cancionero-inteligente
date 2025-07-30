@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Seleccionar Género{% endblock %}
+
+{% block content %}
+<form action="/buscar" method="post" class="row g-3">
+    <div class="col-md-6">
+        <label for="genero" class="form-label">Género Musical</label>
+        <select name="genero" class="form-select" required>
+            {% for genero in generos %}
+                <option value="{{ genero }}">{{ genero }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-6">
+        <label for="emocion" class="form-label">Emoción</label>
+        <select name="emocion" class="form-select" required>
+            <option value="felicidad">Felicidad</option>
+            <option value="tristeza">Tristeza</option>
+            <option value="ira">Ira</option>
+            <option value="relajación">Relajación</option>
+        </select>
+    </div>
+    <div class="col-12">
+        <button type="submit" class="btn btn-success">Buscar Canciones</button>
+    </div>
+</form>
+{% endblock %}

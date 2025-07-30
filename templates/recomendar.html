@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Recomendaciones por Emoción{% endblock %}
+
+{% block content %}
+<h2>Recomendaciones similares según emoción: <strong>{{ emocion }}</strong></h2>
+<ul class="list-group mt-4">
+    {% for c in canciones %}
+        <li class="list-group-item">
+            {{ c.nombre }}
+        </li>
+    {% endfor %}
+</ul>
+<a href="/seleccionar" class="btn btn-secondary mt-4">⬅ Volver a Buscar</a>
+{% endblock %}
