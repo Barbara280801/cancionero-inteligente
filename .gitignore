@@ -1,0 +1,10 @@
+# Entorno virtual
+venv/
+
+# Bytecode de Python
+__pycache__/
+*.py[cod]
+
+# Credenciales y tokens (NUNCA commitear)
+.env
+.cache
