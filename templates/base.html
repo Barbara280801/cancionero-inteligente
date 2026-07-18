@@ -249,6 +249,19 @@
         .etiqueta[data-emocion="ira"]        { background: var(--ira); }
         .etiqueta[data-emocion="relajación"] { background: var(--relajacion); }
 
+        /* Aclaración sobre la aleatoriedad de los resultados: sin ella, quien
+           usa la aplicación por primera vez interpreta la variación como un
+           fallo (observación OBS-01 de la sesión de aceptación). */
+        .nota {
+            display: block;
+            font-size: .72rem;
+            font-weight: 600;
+            opacity: .55;
+            margin-top: 6px;
+        }
+
+        .nota-rejilla { margin: -6px 0 12px; }
+
         .rejilla {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
@@ -366,7 +379,7 @@
     <div class="app">
         <header class="cabecera">
             <h1>Cancionero<span>Inteligente</span></h1>
-            <span class="lema">Flask &middot; Spotify Web API</span>
+            <span class="lema">Versión 1.1 &middot; Flask &middot; Spotify Web API</span>
         </header>
 
         {% block content %}{% endblock %}

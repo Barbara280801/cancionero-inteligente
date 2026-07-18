@@ -49,7 +49,10 @@
     <main class="resultados" id="zona-resultados">
     {% if canciones is none %}
 
-        <div class="aviso">Elige un género y una emoción para empezar.</div>
+        <div class="aviso">
+            Elige un género y una emoción para empezar.
+            <span class="nota">Cada búsqueda muestra una selección distinta del catálogo.</span>
+        </div>
 
     {% else %}
 
@@ -58,6 +61,13 @@
             <span class="etiqueta">{{ genero_sel }}</span>
             <span class="etiqueta" data-emocion="{{ emocion_sel }}">{{ emocion_sel }}</span>
         </div>
+
+        {% if canciones %}
+            <p class="nota nota-rejilla">
+                Selección aleatoria del catálogo. Vuelve a pulsar «Buscar» con los
+                mismos criterios para ver otras canciones.
+            </p>
+        {% endif %}
 
         {% if canciones %}
             <div class="rejilla">
