@@ -207,7 +207,7 @@ def _recopilar_de_listas(sp, consulta):
         try:
             items = sp.playlist_items(
                 lista['id'], limit=CANCIONES_POR_LISTA,
-                fields='items(track(id,name,popularity,preview_url,artists(name),album(images)))',
+                fields='items(track(id,name,popularity,artists(name),album(images)))',
             )
         except SpotifyException:
             continue
@@ -325,9 +325,6 @@ def search_tracks(genero, token, emocion=None, limit=10):
         canciones.append({
             'nombre': track['name'],
             'artista': track['artists'][0]['name'] if track['artists'] else 'Desconocido',
-            # Spotify dejó de exponer preview_url en las apps nuevas: puede
-            # no venir en la respuesta, así que nunca se accede directo.
-            'preview': track.get('preview_url'),
             'imagen': track['album']['images'][0]['url'] if track['album']['images'] else '',
             'popularidad': track.get('popularity', 0),
             'id': track['id']
