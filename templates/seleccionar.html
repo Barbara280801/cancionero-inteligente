@@ -3,117 +3,98 @@
 {% block title %}Cancionero Inteligente{% endblock %}
 
 {% block content %}
-<div class="paneles">
 
-    <aside class="filtros">
-        <form action="/buscar" method="post" id="formulario">
+<form action="/buscar" method="post" id="formulario" class="panel">
+    <div class="campos">
 
-            <div class="zona-generos bloque">
-                <h2>Género</h2>
+        <div>
+            <label class="etiqueta-campo" for="genero">Género musical</label>
+            <select name="genero" id="genero" required>
                 {% for grupo, lista in generos.items() %}
-                    <div class="grupo">
-                        <h3>{{ grupo }}</h3>
-                        <div class="chips">
-                            {% for g in lista %}
-                                {% set id_chip = 'g-' ~ grupo|replace(' ','') ~ '-' ~ loop.index %}
-                                <input type="radio" name="genero" id="{{ id_chip }}" value="{{ g }}"
-                                       {% if g == genero_sel or (not genero_sel and loop.first and grupo == generos.keys()|list|first) %}checked{% endif %}>
-                                <label for="{{ id_chip }}">{{ g }}</label>
-                            {% endfor %}
-                        </div>
-                    </div>
+                    <optgroup label="{{ grupo }}">
+                        {% for g in lista %}
+                            <option value="{{ g }}" {% if g == genero_sel %}selected{% endif %}>{{ g }}</option>
+                        {% endfor %}
+                    </optgroup>
                 {% endfor %}
-            </div>
+            </select>
+        </div>
 
-            <div class="zona-accion">
-                <h2>Emoción</h2>
-                <div class="chips emociones">
-                    {% for valor, etiqueta in [
-                        ('felicidad', 'Felicidad'),
-                        ('tristeza', 'Tristeza'),
-                        ('ira', 'Ira'),
-                        ('relajación', 'Relajación')
-                    ] %}
-                        <input type="radio" name="emocion" id="e-{{ loop.index }}" value="{{ valor }}"
-                               {% if valor == emocion_sel or (not emocion_sel and loop.first) %}checked{% endif %}>
-                        <label for="e-{{ loop.index }}" data-emocion="{{ valor }}">{{ etiqueta }}</label>
-                    {% endfor %}
+        <div>
+            <label class="etiqueta-campo" for="emocion">Emoción</label>
+            <select name="emocion" id="emocion" required>
+                {% for valor, etiqueta in [
+                    ('felicidad', 'Felicidad'),
+                    ('tristeza', 'Tristeza'),
+                    ('ira', 'Ira'),
+                    ('relajación', 'Relajación')
+                ] %}
+                    <option value="{{ valor }}" {% if valor == emocion_sel %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+    </div>
+
+    <button type="submit" class="boton" id="boton-buscar">Buscar canciones</button>
+</form>
+
+<div id="zona-resultados">
+{% if canciones is none %}
+
+    <div class="aviso">
+        Elige un género y una emoción para empezar.
+        <span class="nota">Cada búsqueda muestra una selección distinta.</span>
+    </div>
+
+{% elif error %}
+
+    <div class="aviso aviso-error">
+        {{ error }}
+        <span class="nota">Los criterios elegidos se han conservado: puedes reintentar sin volver a seleccionarlos.</span>
+    </div>
+
+{% else %}
+
+    <div class="franja">
+        <h2>{{ canciones|length }} resultado{{ 's' if canciones|length != 1 }}</h2>
+        <span class="etiqueta">{{ genero_sel }}</span>
+        <span class="etiqueta" data-emocion="{{ emocion_sel }}">{{ emocion_sel }}</span>
+    </div>
+
+    {% if canciones %}
+        <span class="nota">Selección aleatoria. Vuelve a buscar con los mismos criterios para ver otras canciones.</span>
+        <div class="rejilla">
+            {% for cancion in canciones %}
+            <article class="tarjeta">
+                {% if cancion.imagen %}
+                    <img class="portada" src="{{ cancion.imagen }}" alt="Portada de {{ cancion.nombre }}" loading="lazy">
+                {% endif %}
+                <div class="cuerpo">
+                    <div class="titulo">{{ cancion.nombre }}</div>
+                    <div class="artista">{{ cancion.artista }}</div>
+                    <a class="enlace" href="{{ cancion.spotify_url }}" target="_blank" rel="noopener">Abrir en Spotify</a>
                 </div>
-            </div>
-
-            <button type="submit" class="boton" id="boton-buscar">Buscar</button>
-
-        </form>
-    </aside>
-
-    <main class="resultados" id="zona-resultados">
-    {% if canciones is none %}
-
-        <div class="aviso">
-            Elige un género y una emoción para empezar.
-            <span class="nota">Cada búsqueda muestra una selección distinta del catálogo.</span>
+            </article>
+            {% endfor %}
         </div>
-
     {% else %}
-
-        {% if error %}
-
-        <div class="aviso aviso-error">
-            {{ error }}
-            <span class="nota">Los criterios elegidos se han conservado: puedes reintentar sin volver a seleccionarlos.</span>
-        </div>
-
-        {% else %}
-
-        <div class="franja">
-            <h2>{{ canciones|length }} resultado{{ 's' if canciones|length != 1 }}</h2>
-            <span class="etiqueta">{{ genero_sel }}</span>
-            <span class="etiqueta" data-emocion="{{ emocion_sel }}">{{ emocion_sel }}</span>
-        </div>
-
-        {% if canciones %}
-            <p class="nota nota-rejilla">
-                Selección aleatoria del catálogo. Vuelve a pulsar «Buscar» con los
-                mismos criterios para ver otras canciones.
-            </p>
-        {% endif %}
-
-        {% if canciones %}
-            <div class="rejilla">
-                {% for cancion in canciones %}
-                <article class="tarjeta">
-                    {% if cancion.imagen %}
-                        <img class="portada" src="{{ cancion.imagen }}" alt="Portada de {{ cancion.nombre }}" loading="lazy">
-                    {% endif %}
-                    <div class="cuerpo">
-                        <div class="titulo">{{ cancion.nombre }}</div>
-                        <div class="artista">{{ cancion.artista }}</div>
-                        <a class="enlace" href="{{ cancion.spotify_url }}" target="_blank" rel="noopener">Spotify</a>
-                    </div>
-                </article>
-                {% endfor %}
-            </div>
-        {% else %}
-            <div class="aviso">No se encontraron canciones para esa combinación.</div>
-        {% endif %}
-
-        {% endif %}
-
+        <div class="aviso">No se encontraron canciones para esa combinación.</div>
     {% endif %}
-    </main>
 
+{% endif %}
 </div>
 
 <script>
-    // La búsqueda tarda ~1s contra Spotify: se pintan esqueletos al enviar
-    // para que la espera no parezca que la página se ha colgado.
+    // La búsqueda tarda un par de segundos contra Spotify: se pintan esqueletos
+    // al enviar para que la espera no parezca que la página se ha colgado.
     document.getElementById('formulario').addEventListener('submit', function () {
         var boton = document.getElementById('boton-buscar');
         boton.disabled = true;
         boton.textContent = 'Buscando...';
 
         var celdas = '';
-        for (var i = 0; i < 12; i++) { celdas += '<div class="esqueleto"></div>'; }
+        for (var i = 0; i < 10; i++) { celdas += '<div class="esqueleto"></div>'; }
         document.getElementById('zona-resultados').innerHTML =
             '<div class="rejilla">' + celdas + '</div>';
     });
