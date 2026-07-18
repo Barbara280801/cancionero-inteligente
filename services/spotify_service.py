@@ -102,6 +102,27 @@ TERMINOS_EMOCION = {
     "relajación": ["acoustic", "smooth", "relax"],
 }
 
+# Fuente principal de la emoción: listas de reproducción ajenas.
+#
+# Spotify no expone ya ningún indicador acústico, de modo que no hay forma de
+# saber si una canción "suena" furiosa. Sí es posible, en cambio, aprovechar el
+# trabajo de quienes agrupan canciones por estado de ánimo: una lista titulada
+# "de la rabia al poder" contiene canciones furiosas aunque ninguna lleve esa
+# palabra en el título. La emoción proviene así de una valoración humana y no
+# de una coincidencia de texto.
+#
+# Se consultan términos en español y en inglés porque las listas están escritas
+# en ambos idiomas y los géneros latinos aparecen sobre todo en las primeras.
+TERMINOS_LISTA = {
+    "felicidad": ["feliz", "happy", "fiesta", "good vibes"],
+    "tristeza": ["triste", "sad songs", "desamor", "melancolia"],
+    "ira": ["rabia", "angry", "furia", "rage"],
+    "relajación": ["relax", "chill", "tranquilo", "calma"],
+}
+
+LISTAS_POR_CONSULTA = 3    # listas que se agregan por búsqueda
+CANCIONES_POR_LISTA = 50   # canciones que se leen de cada lista
+
 # De cada consulta se recuperan 50 candidatos y se ofrecen los más conocidos.
 # Pedir 50 cuesta lo mismo que pedir 10: una sola llamada.
 CANDIDATOS_POR_CONSULTA = 50
@@ -137,6 +158,69 @@ def _buscar(sp, consulta):
         _cache_escribir(cache)
 
     return items
+
+
+def _candidatos_desde_listas(sp, genero, emocion):
+    """Reúne canciones de listas ajenas dedicadas a esa emoción y ese género."""
+    terminos = list(TERMINOS_LISTA.get(emocion, []))
+    if not terminos:
+        return []
+    random.shuffle(terminos)
+
+    for termino in terminos:
+        consulta = f'{termino} {genero}'
+        clave = f'LISTAS::{consulta}'
+
+        if Config.MODO_DESARROLLO:
+            guardadas = _cache_leer().get(clave)
+            if guardadas is not None:
+                if guardadas:
+                    return guardadas
+                continue
+
+        canciones = _recopilar_de_listas(sp, consulta)
+
+        if Config.MODO_DESARROLLO:
+            cache = _cache_leer()
+            cache[clave] = canciones
+            _cache_escribir(cache)
+
+        if canciones:
+            return canciones
+
+    return []
+
+
+def _recopilar_de_listas(sp, consulta):
+    try:
+        res = sp.search(q=consulta, type='playlist', limit=LISTAS_POR_CONSULTA)
+    except SpotifyException:
+        return []
+    except requests.RequestException as e:
+        raise ServicioNoDisponible("No se pudo contactar con el servicio de música.") from e
+
+    # La API intercala entradas nulas entre las listas devueltas.
+    listas = [p for p in res.get('playlists', {}).get('items', []) or [] if p]
+
+    canciones, vistos = [], set()
+    for lista in listas:
+        try:
+            items = sp.playlist_items(
+                lista['id'], limit=CANCIONES_POR_LISTA,
+                fields='items(track(id,name,popularity,preview_url,artists(name),album(images)))',
+            )
+        except SpotifyException:
+            continue
+
+        for entrada in items.get('items', []) or []:
+            track = entrada.get('track') if entrada else None
+            # Los episodios de pódcast y las canciones retiradas llegan sin id.
+            if not track or not track.get('id') or track['id'] in vistos:
+                continue
+            vistos.add(track['id'])
+            canciones.append(track)
+
+    return canciones
 
 
 def _mediana_popularidad(candidatos):
@@ -220,14 +304,19 @@ def search_tracks(genero, token, emocion=None, limit=10):
     terminos = list(TERMINOS_EMOCION.get(emocion, []))
     random.shuffle(terminos)
 
-    candidatos = []
-    for termino in terminos:
-        candidatos = _candidatos_para(sp, genero, termino)
-        if not _pozo_pobre(candidatos):
-            break
+    # 1. Listas de reproducción: la emoción la aporta quien las armó.
+    candidatos = _candidatos_desde_listas(sp, genero, emocion)
 
-    # Si ningún término da un conjunto decente, se cae a la búsqueda por género
-    # a secas antes que devolver una pantalla vacía.
+    # 2. Si no hay listas útiles, se recurre a la búsqueda por texto.
+    if _pozo_pobre(candidatos):
+        for termino in terminos:
+            alternativos = _candidatos_para(sp, genero, termino)
+            if not _pozo_pobre(alternativos):
+                candidatos = alternativos
+                break
+            candidatos = candidatos or alternativos
+
+    # 3. Último recurso, para no devolver una pantalla vacía.
     if not candidatos:
         candidatos = _buscar(sp, base) or _buscar(sp, genero)
 
