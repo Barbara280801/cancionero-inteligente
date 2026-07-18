@@ -1,20 +1,61 @@
 # services/spotify_service.py
 
-import requests, random
+import json
+import random
+from pathlib import Path
+
+import requests
 from spotipy import Spotify
+from spotipy.cache_handler import MemoryCacheHandler
+from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyClientCredentials
+
 from config import Config
 
 CLIENT_ID = Config.SPOTIPY_CLIENT_ID
 CLIENT_SECRET = Config.SPOTIPY_CLIENT_SECRET
 
+
+class ServicioNoDisponible(Exception):
+    """El proveedor externo no puede atender la consulta en este momento."""
+
+
+# --------------------------------------------------------------------------
+# Almacén local de consultas (solo desarrollo)
+# --------------------------------------------------------------------------
+# Cada consulta nueva se guarda en disco y se reutiliza en adelante. Permite
+# trabajar sobre la aplicación sin gastar la cuota de peticiones, que en modo
+# Development es reducida y compartida. En producción debe estar desactivado:
+# el requisito RF-11 exige que los resultados varíen contra el catálogo real.
+ARCHIVO_CACHE = Path(__file__).resolve().parent.parent / "cache_busquedas.json"
+TAMANO_POZO = 50  # canciones que se guardan por consulta
+
+
+def _cache_leer():
+    if not ARCHIVO_CACHE.exists():
+        return {}
+    try:
+        return json.loads(ARCHIVO_CACHE.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def _cache_escribir(datos):
+    ARCHIVO_CACHE.write_text(
+        json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+
 # Flujo Client Credentials: la app se autentica a sí misma, sin usuario.
 # La búsqueda de canciones no necesita datos personales de nadie, así que no
 # hace falta login. Además evita la lista blanca de 25 usuarios que Spotify
 # impone a las apps en modo Development sobre los tokens de usuario.
+# El token se guarda solo en memoria. Por omisión Spotipy lo escribe en un
+# archivo .cache, y ese archivo sobrevive a un cambio de credenciales: seguía
+# usándose el token de la aplicación anterior, con su cuota ya agotada.
 _credentials = SpotifyClientCredentials(
     client_id=CLIENT_ID,
     client_secret=CLIENT_SECRET,
+    cache_handler=MemoryCacheHandler(),
 )
 
 
@@ -60,20 +101,71 @@ TERMINOS_EMOCION = {
 
 def _buscar(sp, consulta, limit):
     """Devuelve (tracks, total) para una consulta, con offset aleatorio válido."""
-    total = sp.search(q=consulta, type='track', limit=1)['tracks']['total']
+    if Config.MODO_DESARROLLO:
+        cache = _cache_leer()
+        pozo = cache.get(consulta)
+        if pozo is not None:
+            # Se sirve una muestra distinta en cada llamada, de modo que la
+            # variedad de RF-11 se conserva sin consultar al proveedor.
+            if not pozo:
+                return [], 0
+            muestra = random.sample(pozo, min(limit, len(pozo)))
+            return muestra, len(pozo)
+
+    total = _llamar(sp, consulta, limit=1)['tracks']['total']
     if total == 0:
+        if Config.MODO_DESARROLLO:
+            cache = _cache_leer()
+            cache[consulta] = []
+            _cache_escribir(cache)
         return [], 0
 
     # Spotify tope los resultados de una búsqueda por género (~100), así que el
     # offset se sortea dentro del rango real. Con un offset aleatorio fijo la
     # búsqueda volvía vacía casi siempre.
-    offset = random.randint(0, max(0, total - limit))
-    res = sp.search(q=consulta, type='track', limit=limit, offset=offset)
-    return res.get('tracks', {}).get('items', []), total
+    pedidas = TAMANO_POZO if Config.MODO_DESARROLLO else limit
+    offset = random.randint(0, max(0, total - pedidas))
+    res = _llamar(sp, consulta, limit=min(pedidas, 50), offset=offset)
+    items = res.get('tracks', {}).get('items', [])
+
+    if Config.MODO_DESARROLLO:
+        cache = _cache_leer()
+        cache[consulta] = items
+        _cache_escribir(cache)
+        if items:
+            return random.sample(items, min(limit, len(items))), total
+
+    return items, total
+
+
+def _llamar(sp, consulta, **kwargs):
+    """Envuelve la llamada al proveedor y traduce sus fallos a un error propio.
+
+    Sin esta traducción, un 429 dejaba la petición colgada: la biblioteca
+    cliente respeta la cabecera Retry-After, que en modo Development puede
+    superar las veinte horas, y el navegador quedaba cargando indefinidamente.
+    """
+    try:
+        return sp.search(q=consulta, type='track', **kwargs)
+    except SpotifyException as e:
+        if e.http_status == 429:
+            raise ServicioNoDisponible(
+                "El servicio de música ha alcanzado su límite de consultas. "
+                "Inténtalo de nuevo más tarde."
+            ) from e
+        raise ServicioNoDisponible(
+            "El servicio de música no está disponible en este momento."
+        ) from e
+    except requests.RequestException as e:
+        raise ServicioNoDisponible(
+            "No se pudo contactar con el servicio de música."
+        ) from e
 
 
 def search_tracks(genero, token, emocion=None, limit=10):
-    sp = Spotify(auth=token)
+    # retries=0 para que un 429 falle de inmediato en lugar de dormir el tiempo
+    # que indique Retry-After; requests_timeout acota la espera de red.
+    sp = Spotify(auth=token, retries=0, requests_timeout=10)
     base = f'genre:{genero}'
 
     # Se barajan para que no salga siempre el mismo término y los resultados

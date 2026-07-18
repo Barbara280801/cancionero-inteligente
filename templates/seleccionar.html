@@ -56,6 +56,15 @@
 
     {% else %}
 
+        {% if error %}
+
+        <div class="aviso aviso-error">
+            {{ error }}
+            <span class="nota">Los criterios elegidos se han conservado: puedes reintentar sin volver a seleccionarlos.</span>
+        </div>
+
+        {% else %}
+
         <div class="franja">
             <h2>{{ canciones|length }} resultado{{ 's' if canciones|length != 1 }}</h2>
             <span class="etiqueta">{{ genero_sel }}</span>
@@ -86,6 +95,8 @@
             </div>
         {% else %}
             <div class="aviso">No se encontraron canciones para esa combinación.</div>
+        {% endif %}
+
         {% endif %}
 
     {% endif %}

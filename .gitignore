@@ -8,3 +8,6 @@ __pycache__/
 # Credenciales y tokens (NUNCA commitear)
 .env
 .cache
+
+# Datos de trabajo del modo desarrollo
+cache_busquedas.json

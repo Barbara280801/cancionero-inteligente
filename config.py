@@ -26,3 +26,7 @@ class Config:
         "SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8000/callback"
     )
     CHROMA_DB_PATH = os.path.join(os.getcwd(), "cancionero_db", "chroma.sqlite3")
+
+    # Reutiliza en disco los resultados ya consultados para no gastar la cuota
+    # de peticiones durante el desarrollo. Debe valer 0 en producción.
+    MODO_DESARROLLO = os.environ.get("MODO_DESARROLLO", "0") == "1"
