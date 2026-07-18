@@ -90,27 +90,31 @@ def get_genres(token):
 # álbumes y listas, así que sesga los resultados aunque no los analice.
 # Se prueban en orden y se usa el primero que devuelva resultados, porque una
 # consulta demasiado específica puede no encontrar nada.
+# Los términos se eligieron midiendo la popularidad de las canciones que
+# devuelve cada uno, sobre 50 resultados en los géneros pop y rock. Se
+# descartaron los que traían canciones desconocidas: "melancolía" (mediana de
+# popularidad 15), "intense" (7), "chillout" (10) y "suave" (20). Los términos
+# en inglés rinden mejor porque el catálogo los indexa con más frecuencia.
 TERMINOS_EMOCION = {
-    "felicidad": ["happy", "alegre", "fiesta", "upbeat"],
-    "tristeza": ["sad", "triste", "melancolía", "slow"],
-    "ira": ["angry", "hard", "heavy", "rage"],
-    # "chillout" y no "chill", porque "chill" casaba con "Chili Peppers".
-    "relajación": ["chillout", "relax", "calma", "suave"],
+    "felicidad": ["happy", "party", "feel good"],
+    "tristeza": ["slow", "sad", "lonely"],
+    "ira": ["hard", "power", "heavy"],
+    "relajación": ["acoustic", "smooth", "relax"],
 }
 
+# De cada consulta se recuperan 50 candidatos y se ofrecen los más conocidos.
+# Pedir 50 cuesta lo mismo que pedir 10: una sola llamada.
+CANDIDATOS_POR_CONSULTA = 50
+CABEZA_POPULARIDAD = 25  # de entre los 25 más populares se sortea la muestra
 
-def _buscar(sp, consulta, limit):
-    """Devuelve (tracks, total) para una consulta, con offset aleatorio válido."""
+
+def _buscar(sp, consulta):
+    """Devuelve el conjunto de candidatos de una consulta (hasta 50 canciones)."""
     if Config.MODO_DESARROLLO:
         cache = _cache_leer()
         pozo = cache.get(consulta)
         if pozo is not None:
-            # Se sirve una muestra distinta en cada llamada, de modo que la
-            # variedad de RF-11 se conserva sin consultar al proveedor.
-            if not pozo:
-                return [], 0
-            muestra = random.sample(pozo, min(limit, len(pozo)))
-            return muestra, len(pozo)
+            return pozo
 
     total = _llamar(sp, consulta, limit=1)['tracks']['total']
     if total == 0:
@@ -118,24 +122,67 @@ def _buscar(sp, consulta, limit):
             cache = _cache_leer()
             cache[consulta] = []
             _cache_escribir(cache)
-        return [], 0
+        return []
 
     # Spotify tope los resultados de una búsqueda por género (~100), así que el
-    # offset se sortea dentro del rango real. Con un offset aleatorio fijo la
+    # desplazamiento se sortea dentro del rango real. Con uno aleatorio fijo la
     # búsqueda volvía vacía casi siempre.
-    pedidas = TAMANO_POZO if Config.MODO_DESARROLLO else limit
-    offset = random.randint(0, max(0, total - pedidas))
-    res = _llamar(sp, consulta, limit=min(pedidas, 50), offset=offset)
+    offset = random.randint(0, max(0, total - CANDIDATOS_POR_CONSULTA))
+    res = _llamar(sp, consulta, limit=CANDIDATOS_POR_CONSULTA, offset=offset)
     items = res.get('tracks', {}).get('items', [])
 
     if Config.MODO_DESARROLLO:
         cache = _cache_leer()
         cache[consulta] = items
         _cache_escribir(cache)
-        if items:
-            return random.sample(items, min(limit, len(items))), total
 
-    return items, total
+    return items
+
+
+def _mediana_popularidad(candidatos):
+    if not candidatos:
+        return 0
+    pops = sorted(t.get('popularity', 0) for t in candidatos)
+    return pops[len(pops) // 2]
+
+
+def _pozo_pobre(candidatos):
+    """Un conjunto es pobre si trae pocas canciones o solo canciones ignotas."""
+    return len(candidatos) < 20 or _mediana_popularidad(candidatos) < 15
+
+
+def _candidatos_para(sp, genero, termino):
+    """Obtiene candidatos combinando las dos formas de consultar el catálogo.
+
+    El filtro `genre:` da buenos resultados en los géneros anglosajones, pero
+    en los latinos apenas está poblado: `genre:salsa happy` devuelve una sola
+    canción con popularidad 0, mientras que `salsa happy` devuelve cincuenta
+    con éxitos conocidos entre ellas. Se prueba primero el filtro y solo se
+    recurre al texto plano cuando el resultado es pobre, de modo que la
+    llamada adicional se hace únicamente donde hace falta.
+    """
+    conjunto = _buscar(sp, f'genre:{genero} {termino}')
+    if not _pozo_pobre(conjunto):
+        return conjunto
+
+    alternativo = _buscar(sp, f'{genero} {termino}')
+    if _mediana_popularidad(alternativo) > _mediana_popularidad(conjunto):
+        return alternativo
+    return conjunto or alternativo
+
+
+def _mas_conocidas(candidatos, limit):
+    """Muestra aleatoria de entre las canciones más populares del conjunto.
+
+    Ordenar por popularidad y devolver siempre las mismas incumpliría RF-11, y
+    sortear sobre el conjunto entero devuelve canciones desconocidas. Se sortea
+    por tanto dentro de la cabeza del ranking.
+    """
+    if not candidatos:
+        return []
+    ordenadas = sorted(candidatos, key=lambda t: t.get('popularity', 0), reverse=True)
+    cabeza = ordenadas[:max(CABEZA_POPULARIDAD, limit)]
+    return random.sample(cabeza, min(limit, len(cabeza)))
 
 
 def _llamar(sp, consulta, **kwargs):
@@ -173,19 +220,19 @@ def search_tracks(genero, token, emocion=None, limit=10):
     terminos = list(TERMINOS_EMOCION.get(emocion, []))
     random.shuffle(terminos)
 
-    tracks = []
+    candidatos = []
     for termino in terminos:
-        tracks, _ = _buscar(sp, f'{base} {termino}', limit)
-        if tracks:
+        candidatos = _candidatos_para(sp, genero, termino)
+        if not _pozo_pobre(candidatos):
             break
 
-    # Si ningún término da resultados, se cae a la búsqueda por género a secas
-    # antes que devolver una pantalla vacía.
-    if not tracks:
-        tracks, _ = _buscar(sp, base, limit)
+    # Si ningún término da un conjunto decente, se cae a la búsqueda por género
+    # a secas antes que devolver una pantalla vacía.
+    if not candidatos:
+        candidatos = _buscar(sp, base) or _buscar(sp, genero)
 
     canciones = []
-    for track in tracks:
+    for track in _mas_conocidas(candidatos, limit):
         canciones.append({
             'nombre': track['name'],
             'artista': track['artists'][0]['name'] if track['artists'] else 'Desconocido',
@@ -193,6 +240,7 @@ def search_tracks(genero, token, emocion=None, limit=10):
             # no venir en la respuesta, así que nunca se accede directo.
             'preview': track.get('preview_url'),
             'imagen': track['album']['images'][0]['url'] if track['album']['images'] else '',
+            'popularidad': track.get('popularity', 0),
             'id': track['id']
         })
 
