@@ -8,15 +8,17 @@
     <style>
         /* ---------------------------------------------------------------
            Cancionero Inteligente - estilo neo-brutalista
-           Sin dependencias externas: tipografias del sistema, todo local.
+           Disposición a pantalla completa: la página no hace scroll, cada
+           panel gestiona el suyo. Sin dependencias externas.
            --------------------------------------------------------------- */
 
         :root {
             --tinta: #14110f;
             --papel: #f4efe4;
-            --borde: 3px solid var(--tinta);
-            --sombra: 6px 6px 0 var(--tinta);
-            --sombra-sm: 4px 4px 0 var(--tinta);
+            --borde: 2px solid var(--tinta);
+            --borde-grueso: 3px solid var(--tinta);
+            --sombra: 4px 4px 0 var(--tinta);
+            --sombra-sm: 3px 3px 0 var(--tinta);
 
             --acento: #ffd93d;
             --felicidad: #ffd93d;
@@ -30,173 +32,215 @@
 
         * { box-sizing: border-box; }
 
+        html, body { height: 100%; }
+
         body {
             margin: 0;
             background-color: var(--papel);
-            /* Retícula de fondo, sutil pero rompe el vacío. */
             background-image:
                 linear-gradient(rgba(20, 17, 15, .05) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(20, 17, 15, .05) 1px, transparent 1px);
-            background-size: 28px 28px;
+            background-size: 24px 24px;
             font-family: var(--texto);
             color: var(--tinta);
-            min-height: 100vh;
+            /* La ventana no hace scroll: lo hacen los paneles interiores. */
+            overflow: hidden;
         }
 
-        .contenedor {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 0 20px 80px;
+        .app {
+            height: 100vh;
+            display: grid;
+            grid-template-rows: auto 1fr;
         }
 
         /* ----------------------------- cabecera ----------------------- */
 
         .cabecera {
-            border-bottom: var(--borde);
-            margin-bottom: 40px;
-            padding: 48px 0 32px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border-bottom: var(--borde-grueso);
+            padding: 10px 20px;
         }
 
         .cabecera h1 {
             font-family: var(--display);
-            font-size: clamp(2.6rem, 9vw, 5.5rem);
-            line-height: .88;
-            letter-spacing: -.03em;
+            font-size: 1.15rem;
+            letter-spacing: -.01em;
             text-transform: uppercase;
             margin: 0;
         }
 
-        /* El segundo renglón sobre fondo de color, desplazado: firma del estilo. */
         .cabecera h1 span {
-            display: inline-block;
             background: var(--acento);
             border: var(--borde);
-            box-shadow: var(--sombra-sm);
-            padding: 0 14px;
-            margin-top: 10px;
+            padding: 1px 7px;
+            margin-left: 3px;
         }
 
-        .cabecera p {
-            font-size: .8rem;
+        .cabecera .lema {
+            font-size: .62rem;
             font-weight: 700;
-            letter-spacing: .18em;
+            letter-spacing: .16em;
             text-transform: uppercase;
-            margin: 22px 0 0;
+            opacity: .5;
+            margin-left: auto;
         }
 
-        /* ----------------------------- bloques ------------------------ */
+        /* ----------------------------- paneles ------------------------ */
 
-        .bloque { margin-bottom: 40px; }
+        .paneles {
+            display: grid;
+            grid-template-columns: 370px 1fr;
+            overflow: hidden;
+        }
 
+        .filtros {
+            border-right: var(--borde-grueso);
+            overflow: hidden;
+        }
+
+        /* El formulario se reparte en dos filas: los géneros ocupan el espacio
+           libre y son lo único que scrollea; emoción y botón quedan anclados
+           abajo, siempre visibles sin desplazar. */
+        .filtros form {
+            height: 100%;
+            display: grid;
+            grid-template-rows: 1fr auto;
+        }
+
+        .zona-generos {
+            overflow-y: auto;
+            padding: 14px;
+        }
+
+        .zona-accion {
+            border-top: var(--borde-grueso);
+            padding: 12px 14px;
+            background: var(--papel);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .resultados {
+            padding: 16px 20px;
+            overflow-y: auto;
+        }
+
+        .zona-accion > h2,
         .bloque > h2 {
             font-family: var(--display);
-            font-size: 1rem;
+            font-size: .72rem;
             letter-spacing: .14em;
             text-transform: uppercase;
-            margin: 0 0 16px;
+            margin: 0 0 8px;
         }
 
+        .zona-accion > h2::before,
         .bloque > h2::before {
             content: "";
             display: inline-block;
-            width: 14px;
-            height: 14px;
+            width: 9px;
+            height: 9px;
             background: var(--tinta);
-            margin-right: 10px;
+            margin-right: 7px;
+        }
+
+        .grupo { margin-bottom: 8px; }
+
+        .grupo h3 {
+            font-size: .58rem;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            margin: 0 0 4px;
+            opacity: .45;
         }
 
         /* ----------------------------- chips -------------------------- */
 
-        .chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
+        .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 
-        /* El radio real se oculta pero sigue siendo el que gobierna el estado,
-           así el formulario funciona sin una línea de JavaScript. */
+        /* El radio real gobierna el estado: el formulario funciona sin JS. */
         .chips input { position: absolute; opacity: 0; width: 0; height: 0; }
 
         .chips label {
             display: block;
             background: #fff;
             border: var(--borde);
-            box-shadow: var(--sombra-sm);
-            padding: 9px 16px;
+            box-shadow: 2px 2px 0 var(--tinta);
+            padding: 4px 9px;
             font-weight: 800;
-            font-size: .85rem;
+            font-size: .66rem;
             text-transform: uppercase;
-            letter-spacing: .04em;
             cursor: pointer;
             user-select: none;
             transition: transform .08s ease, box-shadow .08s ease;
         }
 
-        .chips label:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--tinta); }
-        .chips label:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--tinta); }
+        .chips label:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--tinta); }
 
         .chips input:checked + label {
             background: var(--acento);
             transform: translate(2px, 2px);
-            box-shadow: 1px 1px 0 var(--tinta);
+            box-shadow: 0 0 0 var(--tinta);
         }
 
-        /* Foco visible por teclado: obligatorio para accesibilidad. */
-        .chips input:focus-visible + label { outline: 3px solid var(--tristeza); outline-offset: 3px; }
+        .chips input:focus-visible + label { outline: 2px solid var(--tristeza); outline-offset: 2px; }
 
         .chips input:checked + label[data-emocion="felicidad"]  { background: var(--felicidad); }
         .chips input:checked + label[data-emocion="tristeza"]   { background: var(--tristeza); }
         .chips input:checked + label[data-emocion="ira"]        { background: var(--ira); }
         .chips input:checked + label[data-emocion="relajación"] { background: var(--relajacion); }
 
+        .chips.emociones label { font-size: .72rem; padding: 6px 12px; }
+
         /* ----------------------------- boton -------------------------- */
 
         .boton {
-            display: inline-block;
+            width: 100%;
             background: var(--tinta);
             color: var(--papel);
-            border: var(--borde);
+            border: var(--borde-grueso);
             box-shadow: var(--sombra);
             font-family: var(--display);
-            font-size: 1.25rem;
-            letter-spacing: .06em;
+            font-size: .92rem;
+            letter-spacing: .05em;
             text-transform: uppercase;
-            padding: 16px 40px;
+            padding: 11px;
             cursor: pointer;
             transition: transform .08s ease, box-shadow .08s ease;
         }
 
-        .boton:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--tinta); }
-        .boton:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0 var(--tinta); }
-        .boton[disabled] { cursor: wait; opacity: .75; }
+        .boton:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--tinta); }
+        .boton:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--tinta); }
+        .boton[disabled] { cursor: wait; opacity: .7; }
 
         /* ----------------------------- resultados --------------------- */
 
-        .franja-resultados {
+        .franja {
             display: flex;
             flex-wrap: wrap;
-            align-items: baseline;
-            gap: 12px;
-            border-top: var(--borde);
-            padding-top: 28px;
-            margin-bottom: 24px;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 14px;
         }
 
-        .franja-resultados h2 {
+        .franja h2 {
             font-family: var(--display);
-            font-size: clamp(1.4rem, 4vw, 2.2rem);
+            font-size: 1.1rem;
             text-transform: uppercase;
             margin: 0;
         }
 
         .etiqueta {
-            display: inline-block;
             border: var(--borde);
-            box-shadow: var(--sombra-sm);
+            box-shadow: 2px 2px 0 var(--tinta);
             background: #fff;
-            padding: 4px 12px;
+            padding: 2px 9px;
             font-weight: 800;
-            font-size: .8rem;
+            font-size: .66rem;
             text-transform: uppercase;
         }
 
@@ -207,20 +251,20 @@
 
         .rejilla {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-            gap: 26px;
+            grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+            gap: 14px;
         }
 
         .tarjeta {
             background: #fff;
             border: var(--borde);
-            box-shadow: var(--sombra);
+            box-shadow: var(--sombra-sm);
             display: flex;
             flex-direction: column;
             transition: transform .12s ease, box-shadow .12s ease;
         }
 
-        .tarjeta:hover { transform: translate(-3px, -3px); box-shadow: 9px 9px 0 var(--tinta); }
+        .tarjeta:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--tinta); }
 
         .tarjeta .portada {
             width: 100%;
@@ -232,19 +276,19 @@
         }
 
         .tarjeta .cuerpo {
-            padding: 14px;
+            padding: 8px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 2px;
             flex: 1;
         }
 
         .tarjeta .titulo {
             font-weight: 900;
-            font-size: 1rem;
+            font-size: .76rem;
             line-height: 1.15;
-            /* Los títulos de Spotify pueden ser larguísimos: se cortan a 2 líneas
-               para que todas las tarjetas mantengan la misma altura. */
+            /* Dos líneas como máximo: los títulos de Spotify son largos y
+               sin recorte las tarjetas quedarían de alturas distintas. */
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -252,83 +296,80 @@
         }
 
         .tarjeta .artista {
-            font-size: .85rem;
-            opacity: .7;
-            margin-bottom: 4px;
+            font-size: .68rem;
+            opacity: .65;
+            margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-
-        .tarjeta audio { width: 100%; margin-top: 4px; }
 
         .tarjeta .enlace {
             margin-top: auto;
-            display: block;
             text-align: center;
             background: var(--tinta);
             color: var(--papel);
             text-decoration: none;
             font-weight: 800;
-            font-size: .8rem;
-            letter-spacing: .06em;
+            font-size: .62rem;
+            letter-spacing: .05em;
             text-transform: uppercase;
-            padding: 10px;
+            padding: 6px;
             border: var(--borde);
         }
 
         .tarjeta .enlace:hover { background: var(--acento); color: var(--tinta); }
 
-        /* ----------------------------- vacio y carga ------------------ */
+        /* ----------------------------- estados ------------------------ */
 
-        .vacio {
-            border: var(--borde);
+        .aviso {
+            border: var(--borde-grueso);
             box-shadow: var(--sombra);
             background: #fff;
-            padding: 40px;
+            padding: 26px;
             text-align: center;
             font-weight: 700;
+            font-size: .82rem;
         }
 
-        /* Esqueletos de carga: mismas medidas que las tarjetas para que
-           el contenido no salte cuando llegan los resultados. */
         .esqueleto {
             border: var(--borde);
-            box-shadow: var(--sombra);
+            box-shadow: var(--sombra-sm);
             background: #fff;
-            height: 330px;
+            aspect-ratio: 3 / 4;
             animation: latido 1s ease-in-out infinite alternate;
         }
 
         @keyframes latido {
-            from { opacity: .35; }
-            to   { opacity: .85; }
+            from { opacity: .3; }
+            to   { opacity: .8; }
         }
 
         @media (prefers-reduced-motion: reduce) {
             * { animation: none !important; transition: none !important; }
         }
 
-        .pie {
-            border-top: var(--borde);
-            margin-top: 56px;
-            padding-top: 18px;
-            font-size: .72rem;
-            font-weight: 700;
-            letter-spacing: .14em;
-            text-transform: uppercase;
-            opacity: .6;
+        /* En pantalla estrecha se apilan y sí se permite scroll de página. */
+        @media (max-width: 780px) {
+            body { overflow: auto; }
+            .app { height: auto; }
+            .paneles { grid-template-columns: 1fr; overflow: visible; }
+            .filtros { border-right: none; border-bottom: var(--borde-grueso); overflow: visible; }
+            .filtros form { height: auto; display: block; }
+            .zona-generos { overflow: visible; }
+            .resultados { overflow: visible; }
         }
     </style>
 </head>
 <body>
 
-    <div class="contenedor">
+    <div class="app">
         <header class="cabecera">
-            <h1>Cancionero<br><span>Inteligente</span></h1>
-            <p>Flask &middot; Spotify API &middot; ChromaDB</p>
+            <h1>Cancionero<span>Inteligente</span></h1>
+            <span class="lema">Flask &middot; Spotify Web API</span>
         </header>
 
         {% block content %}{% endblock %}
-
-        <footer class="pie">Proyecto académico &mdash; {{ generos|length if generos else 0 }} géneros disponibles</footer>
     </div>
 
 </body>

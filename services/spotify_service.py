@@ -24,31 +24,73 @@ def get_token():
 
 # Spotify retiró /recommendations/available-genre-seeds en noviembre de 2024
 # para las apps nuevas (devuelve 404), así que la lista va fija.
-GENEROS = [
-    "pop", "rock", "latin", "hip-hop", "r-n-b", "jazz", "blues",
-    "classical", "electronic", "house", "techno", "indie", "metal", "punk",
-    "salsa", "cumbia", "bolero", "folk", "country", "soul", "funk", "disco",
-    "reggae", "ska", "tango", "k-pop", "anime", "soundtrack",
-]
+# Agrupados por familia para que el selector no sea una lista corrida.
+GENEROS_POR_GRUPO = {
+    "Latinos": ["latin", "salsa", "cumbia", "bolero", "tango"],
+    "Populares": ["pop", "rock", "indie", "k-pop"],
+    "Urbanos y negros": ["hip-hop", "r-n-b", "soul", "funk", "disco"],
+    "Electrónica": ["electronic", "house", "techno"],
+    "Intensos": ["metal", "punk"],
+    "Caribeños": ["reggae", "ska"],
+    "Clásicos y de raíz": ["classical", "jazz", "blues", "folk", "country"],
+    "Bandas sonoras": ["anime", "soundtrack"],
+}
+
+# Lista plana, para validar y contar.
+GENEROS = [g for grupo in GENEROS_POR_GRUPO.values() for g in grupo]
 
 
 def get_genres(token):
-    return GENEROS
+    return GENEROS_POR_GRUPO
 
-def search_tracks(genero, token, limit=10):
-    sp = Spotify(auth=token)
-    consulta = f'genre:{genero}'
+# Spotify no expone ningún dato emocional: retiró el endpoint audio-features
+# (valence/energy) para las apps nuevas. Como aproximación, cada emoción aporta
+# términos que se añaden a la consulta; Spotify los busca contra títulos,
+# álbumes y listas, así que sesga los resultados aunque no los analice.
+# Se prueban en orden y se usa el primero que devuelva resultados, porque una
+# consulta demasiado específica puede no encontrar nada.
+TERMINOS_EMOCION = {
+    "felicidad": ["happy", "alegre", "fiesta", "upbeat"],
+    "tristeza": ["sad", "triste", "melancolía", "slow"],
+    "ira": ["angry", "hard", "heavy", "rage"],
+    # "chillout" y no "chill", porque "chill" casaba con "Chili Peppers".
+    "relajación": ["chillout", "relax", "calma", "suave"],
+}
 
-    # Spotify tope los resultados de una búsqueda por género (~100), así que
-    # primero se consulta el total y luego se elige un offset dentro de rango.
-    # Con un offset aleatorio fijo la búsqueda volvía vacía casi siempre.
+
+def _buscar(sp, consulta, limit):
+    """Devuelve (tracks, total) para una consulta, con offset aleatorio válido."""
     total = sp.search(q=consulta, type='track', limit=1)['tracks']['total']
     if total == 0:
-        return []
+        return [], 0
 
+    # Spotify tope los resultados de una búsqueda por género (~100), así que el
+    # offset se sortea dentro del rango real. Con un offset aleatorio fijo la
+    # búsqueda volvía vacía casi siempre.
     offset = random.randint(0, max(0, total - limit))
     res = sp.search(q=consulta, type='track', limit=limit, offset=offset)
-    tracks = res.get('tracks', {}).get('items', [])
+    return res.get('tracks', {}).get('items', []), total
+
+
+def search_tracks(genero, token, emocion=None, limit=10):
+    sp = Spotify(auth=token)
+    base = f'genre:{genero}'
+
+    # Se barajan para que no salga siempre el mismo término y los resultados
+    # varíen entre búsquedas en lugar de repetir los mismos títulos literales.
+    terminos = list(TERMINOS_EMOCION.get(emocion, []))
+    random.shuffle(terminos)
+
+    tracks = []
+    for termino in terminos:
+        tracks, _ = _buscar(sp, f'{base} {termino}', limit)
+        if tracks:
+            break
+
+    # Si ningún término da resultados, se cae a la búsqueda por género a secas
+    # antes que devolver una pantalla vacía.
+    if not tracks:
+        tracks, _ = _buscar(sp, base, limit)
 
     canciones = []
     for track in tracks:

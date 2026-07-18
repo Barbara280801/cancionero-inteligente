@@ -33,7 +33,7 @@ def buscar():
     emocion = request.form.get('emocion')
 
     token = get_token()
-    canciones = search_tracks(genero, token)
+    canciones = search_tracks(genero, token, emocion=emocion)
 
     for cancion in canciones:
         cancion['emocion'] = emocion
